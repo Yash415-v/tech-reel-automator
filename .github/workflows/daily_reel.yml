@@ -1,9 +1,9 @@
-name: Daily Hindi Tech Reel (6:00 AM IST)
+name: Daily Hindi Tech Reel (8:00 AM IST)
 
 on:
   schedule:
-    # 00:30 UTC == 06:00 AM IST every day
-    - cron: '30 0 * * *'
+    # 02:30 UTC == 08:00 AM IST every day
+    - cron: '30 2 * * *'
   workflow_dispatch:
     inputs:
       category:
@@ -17,6 +17,14 @@ on:
           - ai
           - market
           - news
+      style:
+        description: 'Visual style (story = @aiexposd 2D mascot + UI, road = dark 3D road)'
+        required: false
+        default: 'story'
+        type: choice
+        options:
+          - story
+          - road
       topic:
         description: 'Optional custom topic'
         required: false
@@ -65,6 +73,7 @@ jobs:
           TTS_VOICE: hi-IN-MadhurNeural
           TTS_RATE: '+8%'
           BRAND_HANDLE: '@codemarket.daily'
+          REEL_STYLE: 'story'
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
@@ -76,10 +85,11 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           CAT="${{ github.event.inputs.category || 'auto' }}"
+          STYLE="${{ github.event.inputs.style || 'story' }}"
           MODE="${{ github.event.inputs.mode || 'telegram-approve' }}"
           TOPIC="${{ github.event.inputs.topic || '' }}"
 
-          ARGS=(--category "$CAT")
+          ARGS=(--category "$CAT" --style "$STYLE")
           if [ -n "$TOPIC" ]; then
             ARGS+=(--topic "$TOPIC")
           fi
