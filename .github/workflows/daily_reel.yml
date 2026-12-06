@@ -69,9 +69,13 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
           TTS_ENGINE: auto
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: pNInz6obpgDQGcFmaJgB
+          ELEVENLABS_MODEL_ID: eleven_multilingual_v2
           GEMINI_TTS_VOICE: Puck
           TTS_VOICE: hi-IN-MadhurNeural
           TTS_RATE: '+8%'
+          MUSIC_TRACK: 'rotate'
           BRAND_HANDLE: '@codemarket.daily'
           REEL_STYLE: 'story'
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
