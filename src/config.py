@@ -30,7 +30,11 @@ class Settings:
     # Voice & Branding
     tts_engine: str = os.getenv("TTS_ENGINE", "auto").strip().lower()  # auto | elevenlabs | gemini | edge
     elevenlabs_api_key: str = os.getenv("ELEVENLABS_API_KEY", "").strip()
-    elevenlabs_voice_id: str = os.getenv("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB").strip()
+    elevenlabs_voice_id: str = os.getenv("ELEVENLABS_VOICE_ID", "rotate").strip()
+    elevenlabs_voice_pool: str = os.getenv(
+        "ELEVENLABS_VOICE_POOL",
+        "pNInz6obpgDQGcFmaJgB,nPczCjzI2devNBz1zQrb,TX3LPaxmHKxFdv7VOQHJ,IKne3meq5aSn9XLyUdCD",
+    ).strip()
     elevenlabs_model_id: str = os.getenv("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2").strip()
     gemini_tts_voice: str = os.getenv("GEMINI_TTS_VOICE", "Puck").strip()
     tts_voice: str = os.getenv("TTS_VOICE", "hi-IN-MadhurNeural").strip()

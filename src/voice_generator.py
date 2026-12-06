@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import os
 import re
 import subprocess
-import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import edge_tts
@@ -102,39 +103,82 @@ def _get_audio_duration(ffmpeg_exe: str, audio_path: Path) -> float:
     return hours * 3600 + minutes * 60 + seconds
 
 
+ELEVENLABS_VOICE_NAMES = {
+    "pNInz6obpgDQGcFmaJgB": "Adam",
+    "nPczCjzI2devNBz1zQrb": "Brian",
+    "TX3LPaxmHKxFdv7VOQHJ": "Liam",
+    "IKne3meq5aSn9XLyUdCD": "Charlie",
+}
+
+
+def _pick_elevenlabs_voice(settings: Settings) -> tuple[str, str]:
+    """Select one ElevenLabs voice ID (rotating one-by-one per Reel if set to 'rotate')."""
+    raw_id = settings.elevenlabs_voice_id.strip()
+    pool = [v.strip() for v in settings.elevenlabs_voice_pool.split(",") if v.strip()]
+    if raw_id.lower() in ("", "rotate", "auto") and pool:
+        run_num = os.getenv("GITHUB_RUN_NUMBER", "").strip()
+        if run_num.isdigit():
+            idx = int(run_num) % len(pool)
+        else:
+            local_count = sum(1 for p in settings.output_dir.iterdir() if p.is_dir()) if settings.output_dir.exists() else 0
+            idx = (datetime.now().timetuple().tm_yday + local_count) % len(pool)
+        vid = pool[idx]
+    else:
+        vid = raw_id or "pNInz6obpgDQGcFmaJgB"
+    return vid, ELEVENLABS_VOICE_NAMES.get(vid, vid[:8])
+
+
 def _synthesize_elevenlabs_tts(
     text: str,
     style_key: str,
+    voice_id: str,
     settings: Settings,
     ffmpeg_exe: str,
     out_wav: Path,
 ) -> None:
     """Synthesize expressive Hindi/Hinglish MP3 via ElevenLabs and convert to 44.1kHz stereo WAV."""
-    url = f"https://api.elevenlabs.io/v1/text-to-speech/{settings.elevenlabs_voice_id}"
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
     # Slightly punchier style & speed energy on hook/CTA
     style_boost = 0.45 if style_key in ("hook", "cta", "stat") else 0.30
     stability = 0.38 if style_key in ("hook", "comparison") else 0.45
 
-    resp = requests.post(
-        url,
-        headers={
-            "xi-api-key": settings.elevenlabs_api_key,
-            "Content-Type": "application/json",
-            "Accept": "audio/mpeg",
-        },
-        json={
-            "text": text,
-            "model_id": settings.elevenlabs_model_id,
-            "voice_settings": {
-                "stability": stability,
-                "similarity_boost": 0.78,
-                "style": style_boost,
-                "use_speaker_boost": True,
-            },
-        },
-        timeout=45,
-    )
-    resp.raise_for_status()
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            resp = requests.post(
+                url,
+                headers={
+                    "xi-api-key": settings.elevenlabs_api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "audio/mpeg",
+                },
+                json={
+                    "text": text,
+                    "model_id": settings.elevenlabs_model_id,
+                    "voice_settings": {
+                        "stability": stability,
+                        "similarity_boost": 0.78,
+                        "style": style_boost,
+                        "use_speaker_boost": True,
+                    },
+                },
+                timeout=45,
+            )
+            resp.raise_for_status()
+            break
+        except requests.exceptions.HTTPError as exc:
+            # Don't retry auth/quota 4xx errors
+            if exc.response is not None and exc.response.status_code in (401, 402, 403, 429):
+                raise
+            last_exc = exc
+        except Exception as exc:
+            last_exc = exc
+        if attempt == 0:
+            import time as _t
+            _t.sleep(1.5)
+    else:
+        assert last_exc is not None
+        raise last_exc
     tmp_mp3 = out_wav.with_suffix(".el.mp3")
     tmp_mp3.write_bytes(resp.content)
     try:
@@ -311,6 +355,7 @@ async def _generate_all_segments(
         and bool(settings.elevenlabs_api_key)
         and voice_override is None
     )
+    el_voice_id, el_voice_label = _pick_elevenlabs_voice(settings) if use_elevenlabs else ("", "")
     use_gemini = (
         settings.tts_engine in ("auto", "gemini")
         and bool(settings.gemini_api_key)
@@ -350,12 +395,13 @@ async def _generate_all_segments(
                 _synthesize_elevenlabs_tts(
                     text=safe_text,
                     style_key=style_key,
+                    voice_id=el_voice_id,
                     settings=settings,
                     ffmpeg_exe=ffmpeg_exe,
                     out_wav=seg_wav,
                 )
                 synth_ok = True
-                engines_used.add(f"elevenlabs:{settings.elevenlabs_voice_id[:8]}")
+                engines_used.add(f"elevenlabs:{el_voice_label}")
             except Exception as exc:
                 print(f"[voice_generator] ElevenLabs unavailable ({exc}); falling back...")
                 use_elevenlabs = False
