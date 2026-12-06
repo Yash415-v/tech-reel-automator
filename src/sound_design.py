@@ -301,6 +301,43 @@ def _generate_pop_sfx(ffmpeg_exe: str, out_wav: Path) -> None:
     _render_wav(ffmpeg_exe, _to_stereo_bytes(sig, sig), out_wav)
 
 
+def _generate_typing_sfx(ffmpeg_exe: str, out_wav: Path) -> None:
+    """Short realistic mechanical keyboard typing burst for AI prompt demos."""
+    dur = 1.6
+    n = int(SR * dur)
+    rng = np.random.default_rng(2026)
+    left = np.zeros(n, dtype=np.float64)
+    right = np.zeros(n, dtype=np.float64)
+    t_cursor = 0.05
+    while t_cursor < dur - 0.12:
+        idx0 = int(t_cursor * SR)
+        k_len = min(int(0.032 * SR), n - idx0)
+        tk = np.arange(k_len) / SR
+        click = (
+            rng.normal(0.0, 1.0, k_len) * 0.45
+            + np.sin(2 * np.pi * rng.uniform(1100, 1750) * tk) * 0.35
+        ) * np.exp(-tk * 140.0) * 0.35
+        pan = rng.uniform(0.8, 1.2)
+        left[idx0 : idx0 + k_len] += click * pan
+        right[idx0 : idx0 + k_len] += click * (2.0 - pan)
+        t_cursor += float(rng.uniform(0.065, 0.135))
+    _render_wav(ffmpeg_exe, _to_stereo_bytes(left, right), out_wav, af="bandpass=f=1800:w=2200")
+
+
+def _generate_chime_sfx(ffmpeg_exe: str, out_wav: Path) -> None:
+    """Clean two-tone notification chime for live toast pop-ins."""
+    dur = 0.45
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    sig = np.zeros(n, dtype=np.float64)
+    # Note 1: C6 (1046.5 Hz), Note 2: E6 (1318.5 Hz) after 0.11s
+    sig += np.sin(2 * np.pi * 1046.5 * t) * np.exp(-t * 14.0) * 0.28
+    shift = int(0.11 * SR)
+    t2 = np.arange(n - shift) / SR
+    sig[shift:] += np.sin(2 * np.pi * 1318.5 * t2) * np.exp(-t2 * 11.0) * 0.32
+    _render_wav(ffmpeg_exe, _to_stereo_bytes(sig, sig), out_wav)
+
+
 def ensure_sound_assets(music_dir: Path, sfx_dir: Path) -> tuple[dict[str, Path], dict[str, Path]]:
     """Create studio-style music loops and transition SFX if not already present."""
     music_dir.mkdir(parents=True, exist_ok=True)
@@ -323,9 +360,15 @@ def ensure_sound_assets(music_dir: Path, sfx_dir: Path) -> tuple[dict[str, Path]
 
     whoosh = sfx_dir / "whoosh.wav"
     pop = sfx_dir / "pop.wav"
+    typing = sfx_dir / "typing.wav"
+    chime = sfx_dir / "chime.wav"
     if not whoosh.exists():
         _generate_whoosh_sfx(ffmpeg_exe, whoosh)
     if not pop.exists():
         _generate_pop_sfx(ffmpeg_exe, pop)
+    if not typing.exists():
+        _generate_typing_sfx(ffmpeg_exe, typing)
+    if not chime.exists():
+        _generate_chime_sfx(ffmpeg_exe, chime)
 
-    return tracks, {"whoosh": whoosh, "pop": pop}
+    return tracks, {"whoosh": whoosh, "pop": pop, "typing": typing, "chime": chime}

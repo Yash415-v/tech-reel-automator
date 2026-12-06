@@ -34,7 +34,8 @@ class Settings:
     tts_rate: str = os.getenv("TTS_RATE", "+8%").strip()
     brand_handle: str = os.getenv("BRAND_HANDLE", "@tech.in.hindi").strip()
 
-    # Video canvas
+    # Video canvas & style ("story" = 2D mascot + UI storytelling | "road" = 3D dark road)
+    reel_style: str = os.getenv("REEL_STYLE", "story").strip().lower()
     width: int = 1080
     height: int = 1920
     fps: int = 30

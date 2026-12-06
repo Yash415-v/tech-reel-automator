@@ -27,9 +27,17 @@ class ReelScene:
     """Single animated scene synchronized with a segment of Hindi voiceover."""
 
     heading: str
-    card_type: str  # "comparison" | "code" | "stat" | "bullets"
+    card_type: str  # "prompt_demo" | "browser_live" | "flow_steps" | "comparison" | "code" | "stat" | "bullets"
     narration: str  # Spoken Hindi (Devanagari) for natural TTS pronunciation
     caption: str = ""
+    tag: str = "// breakdown"
+    headline_white: str = ""
+    headline_yellow: str = ""
+    spoken_hinglish: str = ""
+    ui_prompt: str = ""
+    ui_url: str = ""
+    ui_toast: str = ""
+    flow_items: list[str] = field(default_factory=list)
     bullets: list[str] = field(default_factory=list)
     left_title: str = ""
     left_points: list[str] = field(default_factory=list)
@@ -56,6 +64,8 @@ class ReelScript:
     ig_title: str
     ig_caption: str
     hashtags: list[str]
+    hook_hinglish: str = ""
+    cta_hinglish: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -101,15 +111,23 @@ def fetch_trending_tech_news(limit: int = 5) -> list[dict[str, str]]:
 
 def _build_llm_prompt(category: str, topic: str, news_context: str = "") -> str:
     extra = f"\nLive Tech News Context:\n{news_context}\n" if news_context else ""
-    return f"""You are a viral Indian tech Instagram Reels creator (like @road.to.offer / tech explainers in Hindi).
-Create a punchy, educational 30-45 second Instagram Reel in Hindi/Hinglish for the category "{category}" on the topic: "{topic}".
+    return f"""You are a viral Indian tech & AI Instagram Reels storyteller (like @aiexposd and @road.to.offer in Hindi/Hinglish).
+Create a punchy, high-retention 30-45 second Instagram Reel for category "{category}" on topic: "{topic}".
 {extra}
 STRICT RULES:
-1. "hook_narration", every scene's "narration", and "cta_narration" MUST be written in natural conversational **Hindi (Devanagari script)** with common English tech terms kept natural (e.g. "API", "AI", "loop", "Python", "GPU", "market") so Hindi TTS sounds natural and energetic.
-2. Keep ALL on-screen text ("hook_title", "hook_subtitle", "heading", "bullets", "left_title", "left_points", "right_title", "right_points", "code_lines", "stat_value", "stat_label", "cta_text", "caption") in crisp **English / Hinglish (Latin script)** so it looks ultra-clean on dark tech motion-graphics cards.
-3. Keep on-screen text concise (short phrases, max 6-8 words per bullet, max 6 lines of code).
-4. Include 3 to 4 scenes using a mix of card_type values: "comparison", "code", "stat", "bullets".
-5. Return ONLY valid JSON matching this exact schema (no markdown fences, no commentary):
+1. "hook_narration", every scene's "narration", and "cta_narration" MUST be written in **Devanagari Hindi script** (e.g. "क्या आपको पता है कि सिर्फ एक एआई प्रॉम्प्ट से पूरा मोबाइल ऐप बन सकता है?"). Keep common English tech words natural in Devanagari or simple English (e.g. "एआई", "ऐप", "कोड", "API"). NEVER write the entire narration in Roman/English letters.
+2. "hook_hinglish", every scene's "spoken_hinglish", and "cta_hinglish" MUST be the **Roman-script Hinglish** version of that exact spoken line (8-16 words) for progressive word-by-word animated captions on screen (e.g. "Kya aapko pata hai ki sirf ek AI prompt se poora mobile app ban sakta hai?").
+3. Keep ALL on-screen visual labels ("hook_title", "hook_subtitle", "tag", "headline_white", "headline_yellow", "heading", "ui_prompt", "ui_url", "ui_toast", "flow_items", "bullets", "left_title", "left_points", "right_title", "right_points", "code_lines", "stat_value", "stat_label", "cta_text", "caption") in crisp **English / Hinglish (Latin script)** — NO Devanagari in visual cards.
+4. Structure the 3-4 scenes like a 4-beat story ("// true story" -> "// the enemy" -> "// live demo" -> "// result") using a mix of card_type values:
+   - "prompt_demo" (requires ui_prompt + caption; shows AI typing a prompt and generating output)
+   - "browser_live" (requires ui_url + ui_toast + bullets; shows a live web app/site + notification)
+   - "flow_steps" (requires 3 short flow_items like ["Step 1", "Step 2", "Step 3"])
+   - "comparison" (left_title, left_points, right_title, right_points)
+   - "code" (code_lang, code_lines)
+   - "stat" (stat_value, stat_label)
+   - "bullets" (3-4 short bullets)
+5. "headline_white" + "headline_yellow" are 2-3 bold uppercase words each (e.g. headline_white="SIRF PROMPT SE", headline_yellow="LIVE SYSTEM").
+6. Return ONLY valid JSON matching this schema (no markdown fences, no commentary):
 
 {{
   "category": "{category}",
@@ -117,28 +135,38 @@ STRICT RULES:
   "hook_title": "Short punchy 2-5 word title",
   "hook_subtitle": "Short 3-6 word subtitle",
   "hook_narration": "Energetic 1-sentence Hindi hook (8-14 words)",
+  "hook_hinglish": "Same hook sentence in crisp Hinglish for word-by-word captions",
   "scenes": [
     {{
+      "tag": "// true story",
+      "headline_white": "TWO BOLD WORDS",
+      "headline_yellow": "HIGHLIGHT WORDS",
       "heading": "Card Heading",
-      "card_type": "comparison",
+      "card_type": "prompt_demo",
       "narration": "2 short crisp Hindi sentences explaining this card.",
+      "spoken_hinglish": "Exact Hinglish version of the narration for word-by-word captions.",
       "caption": "Short Hinglish takeaway",
+      "ui_prompt": "Build a clean mobile workflow for...",
+      "ui_url": "my-app.netlify.app",
+      "ui_toast": "New visitor from Google!",
+      "flow_items": [],
       "bullets": [],
-      "left_title": "Option A",
-      "left_points": ["Point 1", "Point 2"],
-      "right_title": "Option B",
-      "right_points": ["Point 1", "Point 2"],
+      "left_title": "",
+      "left_points": [],
+      "right_title": "",
+      "right_points": [],
       "code_lang": "python",
       "code_lines": [],
       "stat_value": "",
       "stat_label": ""
     }}
   ],
-  "cta_text": "Save & Follow for Daily Tech!",
-  "cta_narration": "Short Hindi call to action to save the reel and follow.",
+  "cta_text": "Comment 'CODE' for Free Guide!",
+  "cta_narration": "Short energetic Hindi call to action asking viewers to comment and follow.",
+  "cta_hinglish": "Same CTA in crisp Hinglish for captions.",
   "ig_title": "Catchy Reel Title with 1 emoji",
-  "ig_caption": "2-3 lines Hindi/Hinglish Instagram caption summarizing the value + question for comments.",
-  "hashtags": ["techhindi", "coding", "ai", "technews", "programming", "developers"]
+  "ig_caption": "2-3 lines conversational Hinglish Instagram caption with relatable hook + comment keyword CTA.",
+  "hashtags": ["aihindi", "techhindi", "coding", "ai", "technews", "developers"]
 }}"""
 
 
@@ -177,7 +205,7 @@ def _call_gemini(prompt: str, settings: Settings) -> dict[str, Any]:
             f"{model_name}:generateContent"
         )
         try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=45)
+            resp = requests.post(url, headers=headers, json=payload, timeout=60)
             if resp.status_code == 404:
                 continue
             resp.raise_for_status()
@@ -203,17 +231,48 @@ def _call_ollama(prompt: str, settings: Settings) -> dict[str, Any]:
 
 
 def _parse_script(data: dict[str, Any], fallback_category: str) -> ReelScript:
+    valid_types = (
+        "prompt_demo",
+        "browser_live",
+        "flow_steps",
+        "comparison",
+        "code",
+        "stat",
+        "bullets",
+    )
     scenes: list[ReelScene] = []
-    for raw_scene in data.get("scenes", []):
+    for idx, raw_scene in enumerate(data.get("scenes", [])):
         ctype = str(raw_scene.get("card_type", "bullets")).lower().strip()
-        if ctype not in ("comparison", "code", "stat", "bullets"):
+        if ctype not in valid_types:
             ctype = "bullets"
+        heading = str(raw_scene.get("heading", "Key Point"))
+        hw = str(raw_scene.get("headline_white", "")).strip()
+        hy = str(raw_scene.get("headline_yellow", "")).strip()
+        if not hw and not hy:
+            words = heading.upper().split()
+            split_at = max(1, len(words) // 2)
+            hw = " ".join(words[:split_at])
+            hy = " ".join(words[split_at:]) or "EXPLAINED"
+
+        default_tags = ("// true story", "// the enemy", "// live demo", "// result")
+        tag = str(raw_scene.get("tag", "")).strip() or default_tags[min(idx, len(default_tags) - 1)]
+        caption = str(raw_scene.get("caption", ""))
+        spoken_h = str(raw_scene.get("spoken_hinglish", "")).strip() or caption or heading
+
         scenes.append(
             ReelScene(
-                heading=str(raw_scene.get("heading", "Key Point")),
+                heading=heading,
                 card_type=ctype,
                 narration=str(raw_scene.get("narration", "")),
-                caption=str(raw_scene.get("caption", "")),
+                caption=caption,
+                tag=tag,
+                headline_white=hw,
+                headline_yellow=hy,
+                spoken_hinglish=spoken_h,
+                ui_prompt=str(raw_scene.get("ui_prompt", "")),
+                ui_url=str(raw_scene.get("ui_url", "")),
+                ui_toast=str(raw_scene.get("ui_toast", "")),
+                flow_items=[str(x) for x in raw_scene.get("flow_items", [])][:4],
                 bullets=[str(x) for x in raw_scene.get("bullets", [])][:5],
                 left_title=str(raw_scene.get("left_title", "")),
                 left_points=[str(x) for x in raw_scene.get("left_points", [])][:4],
@@ -226,14 +285,18 @@ def _parse_script(data: dict[str, Any], fallback_category: str) -> ReelScript:
             )
         )
 
+    hook_title = str(data.get("hook_title", "Tech Secret!"))
+    hook_sub = str(data.get("hook_subtitle", "30 Second Breakdown"))
+    cta_text = str(data.get("cta_text", "Save & Follow for Daily Tech!"))
+
     return ReelScript(
         category=str(data.get("category", fallback_category)).lower(),
         topic=str(data.get("topic", "Tech Update")),
-        hook_title=str(data.get("hook_title", "Tech Secret!")),
-        hook_subtitle=str(data.get("hook_subtitle", "30 Second Breakdown")),
+        hook_title=hook_title,
+        hook_subtitle=hook_sub,
         hook_narration=str(data.get("hook_narration", "चलिए आज एक कमाल का टेक कॉन्सेप्ट समझते हैं।")),
         scenes=scenes,
-        cta_text=str(data.get("cta_text", "Save & Follow for Daily Tech!")),
+        cta_text=cta_text,
         cta_narration=str(
             data.get(
                 "cta_narration",
@@ -243,6 +306,8 @@ def _parse_script(data: dict[str, Any], fallback_category: str) -> ReelScript:
         ig_title=str(data.get("ig_title", "Tech Breakdown 🚀")),
         ig_caption=str(data.get("ig_caption", "")),
         hashtags=[str(t).lstrip("#") for t in data.get("hashtags", [])][:12],
+        hook_hinglish=str(data.get("hook_hinglish", "")).strip() or f"{hook_title} — {hook_sub}",
+        cta_hinglish=str(data.get("cta_hinglish", "")).strip() or cta_text,
     )
 
 

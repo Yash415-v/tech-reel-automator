@@ -11,6 +11,7 @@ from pathlib import Path
 from .config import Settings, load_settings
 from .instagram_poster import fetch_media_permalink, publish_reel_to_instagram
 from .script_generator import CATEGORIES, generate_script
+from .story_renderer import render_story_reel_video
 from .telegram_approval import detect_chat_id, send_reel_for_approval, send_text
 from .video_renderer import render_reel_video
 from .voice_generator import generate_voiceover, list_hindi_voices
@@ -27,6 +28,7 @@ def _render_once(
     topic: str | None,
     voice_override: str | None,
     exclude_topics: set[str],
+    style: str = "story",
 ) -> tuple[Path, str, str]:
     """Generate script, voiceover, and MP4; return (output_mp4, full_caption, topic)."""
     print(f"[1/4] Generating Hindi Reel script (category={category})...")
@@ -59,13 +61,21 @@ def _render_once(
     print(f"      Voiceover ready ({voice_bundle.total_duration:.2f}s via {voice_bundle.engine_used}).")
 
     output_mp4 = run_dir / "reel.mp4"
-    print("[3/4] Rendering 1080x1920 animated dark-mode Reel...")
-    render_reel_video(
-        script=script,
-        voice_bundle=voice_bundle,
-        output_mp4=output_mp4,
-        settings=settings,
-    )
+    print(f"[3/4] Rendering 1080x1920 Reel (style={style})...")
+    if style == "road":
+        render_reel_video(
+            script=script,
+            voice_bundle=voice_bundle,
+            output_mp4=output_mp4,
+            settings=settings,
+        )
+    else:
+        render_story_reel_video(
+            script=script,
+            voice_bundle=voice_bundle,
+            output_mp4=output_mp4,
+            settings=settings,
+        )
     print(f"      Rendered Reel: {output_mp4}")
     print(f"      Saved Caption: {run_dir / 'caption.txt'}")
     return output_mp4, full_caption, script.topic
@@ -92,6 +102,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Override Edge TTS Hindi voice (e.g. hi-IN-MadhurNeural or hi-IN-SwaraNeural)",
+    )
+    parser.add_argument(
+        "--style",
+        choices=("story", "road"),
+        default=None,
+        help="Visual style: 'story' (@aiexposd 2D mascot + UI) or 'road' (3D dark road)",
     )
     parser.add_argument(
         "--publish",
@@ -151,6 +167,10 @@ def main() -> int:
         else args.category
     )
 
+    chosen_style = (args.style or settings.reel_style or "story").lower()
+    if chosen_style not in ("story", "road"):
+        chosen_style = "story"
+
     used_topics: set[str] = set()
     max_attempts = 3 if args.ask_telegram else 1
 
@@ -167,6 +187,7 @@ def main() -> int:
             topic=args.topic if attempt == 0 else None,
             voice_override=args.voice,
             exclude_topics=used_topics,
+            style=chosen_style,
         )
         used_topics.add(topic_name)
 

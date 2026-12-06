@@ -13,6 +13,7 @@ import asyncio
 import base64
 import re
 import subprocess
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -175,31 +176,48 @@ async def _synthesize_edge_segment(
     rate: str,
     pitch: str,
     out_mp3: Path,
-) -> list[WordTiming]:
-    """Synthesize a single segment with Edge TTS using dynamic pitch & rate."""
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-    words: list[WordTiming] = []
-    audio_bytes = bytearray()
+) -> tuple[list[WordTiming], str]:
+    """Synthesize a single segment with Edge TTS, falling back across Hindi voices if needed."""
+    attempts: list[tuple[str, str, str]] = [
+        (voice, rate, pitch),
+        (voice, "+0%", "+0Hz"),
+    ]
+    for alt_voice in ("hi-IN-SwaraNeural", "hi-IN-MadhurNeural", "en-IN-PrabhatNeural", "en-IN-NeerjaExpressiveNeural"):
+        if alt_voice != voice:
+            attempts.append((alt_voice, rate, pitch))
+            attempts.append((alt_voice, "+0%", "+0Hz"))
 
-    async for chunk in communicate.stream():
-        ctype = chunk.get("type")
-        if ctype == "audio":
-            audio_bytes.extend(chunk["data"])
-        elif ctype == "WordBoundary":
-            offset_sec = chunk.get("offset", 0) / 10_000_000.0
-            dur_sec = chunk.get("duration", 0) / 10_000_000.0
-            word_text = str(chunk.get("text", "")).strip()
-            if word_text:
-                words.append(
-                    WordTiming(
-                        text=word_text,
-                        start_sec=offset_sec,
-                        end_sec=offset_sec + max(dur_sec, 0.12),
-                    )
-                )
+    last_err: Exception | None = None
+    for v_try, r_try, p_try in attempts:
+        try:
+            communicate = edge_tts.Communicate(text=text, voice=v_try, rate=r_try, pitch=p_try)
+            words: list[WordTiming] = []
+            audio_bytes = bytearray()
 
-    out_mp3.write_bytes(bytes(audio_bytes))
-    return words
+            async for chunk in communicate.stream():
+                ctype = chunk.get("type")
+                if ctype == "audio":
+                    audio_bytes.extend(chunk["data"])
+                elif ctype == "WordBoundary":
+                    offset_sec = chunk.get("offset", 0) / 10_000_000.0
+                    dur_sec = chunk.get("duration", 0) / 10_000_000.0
+                    word_text = str(chunk.get("text", "")).strip()
+                    if word_text:
+                        words.append(
+                            WordTiming(
+                                text=word_text,
+                                start_sec=offset_sec,
+                                end_sec=offset_sec + max(dur_sec, 0.12),
+                            )
+                        )
+
+            if audio_bytes:
+                out_mp3.write_bytes(bytes(audio_bytes))
+                return words, v_try
+        except Exception as exc:
+            last_err = exc
+            continue
+    raise RuntimeError(f"Edge TTS failed for segment: {last_err}")
 
 
 def _pick_edge_prosody(kind: str, scene_idx: int, card_type: str, base_rate: str) -> tuple[str, str]:
@@ -278,21 +296,21 @@ async def _generate_all_segments(
                 gemini_ok = True
                 engines_used.add(f"gemini:{settings.gemini_tts_voice}")
             except Exception as exc:
-                print(f"[voice_generator] Gemini TTS segment {i} failed ({exc}); using dynamic-pitch Edge TTS.")
-                # If rate-limited, switch remaining segments to Edge TTS cleanly
-                if "429" in str(exc):
-                    use_gemini = False
+                print(f"[voice_generator] Gemini TTS unavailable ({exc}); switching to dynamic-pitch Edge TTS.")
+                use_gemini = False
 
         if not gemini_ok:
             seg_mp3 = work_dir / f"seg_{i:02d}_{kind}.mp3"
             pitch, rate = _pick_edge_prosody(kind, scene_idx, style_key, settings.tts_rate)
-            words = await _synthesize_edge_segment(
+            words, actual_voice = await _synthesize_edge_segment(
                 safe_text,
                 edge_voice,
                 rate=rate,
                 pitch=pitch,
                 out_mp3=seg_mp3,
             )
+            # Keep the working voice consistent across remaining segments
+            edge_voice = actual_voice
             subprocess.run(
                 [
                     ffmpeg_exe,
@@ -310,7 +328,7 @@ async def _generate_all_segments(
                 capture_output=True,
                 check=True,
             )
-            engines_used.add(f"edge:{edge_voice}")
+            engines_used.add(f"edge:{actual_voice}")
 
         dur = _get_audio_duration(ffmpeg_exe, seg_wav)
         shifted_words = [
