@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .config import Settings
 from .script_generator import ReelScene, ReelScript
-from .sound_design import ensure_sound_assets
+from .sound_design import select_music_track
 from .video_renderer import (
     _draw_code_line,
     _ease_out_cubic,
@@ -525,13 +525,12 @@ def render_story_reel_video(
     mouth_levels = _compute_frame_mouth_levels(voice_bundle.master_audio_path, fps, total_frames)
 
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-    tracks, sfx = ensure_sound_assets(settings.music_dir, settings.sfx_dir)
-    custom = [
-        p
-        for p in sorted(settings.music_dir.glob("*.mp3"))
-        if p.name not in ("coding_lofi_tech.mp3", "ai_cyber_pulse.mp3", "market_tech_drive.mp3")
-    ]
-    bg_music = custom[0] if custom else tracks.get(script.category, tracks["ai"])
+    bg_music, sfx = select_music_track(
+        script.category,
+        settings.music_dir,
+        settings.sfx_dir,
+        preference=settings.music_track,
+    )
 
     cmd = [
         ffmpeg_exe,

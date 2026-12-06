@@ -102,6 +102,63 @@ def _get_audio_duration(ffmpeg_exe: str, audio_path: Path) -> float:
     return hours * 3600 + minutes * 60 + seconds
 
 
+def _synthesize_elevenlabs_tts(
+    text: str,
+    style_key: str,
+    settings: Settings,
+    ffmpeg_exe: str,
+    out_wav: Path,
+) -> None:
+    """Synthesize expressive Hindi/Hinglish MP3 via ElevenLabs and convert to 44.1kHz stereo WAV."""
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{settings.elevenlabs_voice_id}"
+    # Slightly punchier style & speed energy on hook/CTA
+    style_boost = 0.45 if style_key in ("hook", "cta", "stat") else 0.30
+    stability = 0.38 if style_key in ("hook", "comparison") else 0.45
+
+    resp = requests.post(
+        url,
+        headers={
+            "xi-api-key": settings.elevenlabs_api_key,
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+        },
+        json={
+            "text": text,
+            "model_id": settings.elevenlabs_model_id,
+            "voice_settings": {
+                "stability": stability,
+                "similarity_boost": 0.78,
+                "style": style_boost,
+                "use_speaker_boost": True,
+            },
+        },
+        timeout=45,
+    )
+    resp.raise_for_status()
+    tmp_mp3 = out_wav.with_suffix(".el.mp3")
+    tmp_mp3.write_bytes(resp.content)
+    try:
+        subprocess.run(
+            [
+                ffmpeg_exe,
+                "-y",
+                "-i",
+                str(tmp_mp3),
+                "-af",
+                "loudnorm=I=-15:TP=-1.5:LRA=7",
+                "-ar",
+                "44100",
+                "-ac",
+                "2",
+                str(out_wav),
+            ],
+            capture_output=True,
+            check=True,
+        )
+    finally:
+        tmp_mp3.unlink(missing_ok=True)
+
+
 def _synthesize_gemini_tts(
     text: str,
     style_key: str,
@@ -249,6 +306,11 @@ async def _generate_all_segments(
         raw_items.append(("scene", idx, scene.narration, scene.card_type))
     raw_items.append(("cta", -1, script.cta_narration, "cta"))
 
+    use_elevenlabs = (
+        settings.tts_engine in ("auto", "elevenlabs")
+        and bool(settings.elevenlabs_api_key)
+        and voice_override is None
+    )
     use_gemini = (
         settings.tts_engine in ("auto", "gemini")
         and bool(settings.gemini_api_key)
@@ -281,9 +343,24 @@ async def _generate_all_segments(
         safe_text = text.strip() or "..."
         seg_wav = work_dir / f"seg_{i:02d}_{kind}.wav"
         words: list[WordTiming] = []
-        gemini_ok = False
+        synth_ok = False
 
-        if use_gemini:
+        if use_elevenlabs:
+            try:
+                _synthesize_elevenlabs_tts(
+                    text=safe_text,
+                    style_key=style_key,
+                    settings=settings,
+                    ffmpeg_exe=ffmpeg_exe,
+                    out_wav=seg_wav,
+                )
+                synth_ok = True
+                engines_used.add(f"elevenlabs:{settings.elevenlabs_voice_id[:8]}")
+            except Exception as exc:
+                print(f"[voice_generator] ElevenLabs unavailable ({exc}); falling back...")
+                use_elevenlabs = False
+
+        if not synth_ok and use_gemini:
             try:
                 _synthesize_gemini_tts(
                     text=safe_text,
@@ -293,13 +370,13 @@ async def _generate_all_segments(
                     ffmpeg_exe=ffmpeg_exe,
                     out_wav=seg_wav,
                 )
-                gemini_ok = True
+                synth_ok = True
                 engines_used.add(f"gemini:{settings.gemini_tts_voice}")
             except Exception as exc:
                 print(f"[voice_generator] Gemini TTS unavailable ({exc}); switching to dynamic-pitch Edge TTS.")
                 use_gemini = False
 
-        if not gemini_ok:
+        if not synth_ok:
             seg_mp3 = work_dir / f"seg_{i:02d}_{kind}.mp3"
             pitch, rate = _pick_edge_prosody(kind, scene_idx, style_key, settings.tts_rate)
             words, actual_voice = await _synthesize_edge_segment(

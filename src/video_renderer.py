@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .config import Settings
 from .script_generator import ReelScene, ReelScript
-from .sound_design import ensure_sound_assets
+from .sound_design import select_music_track
 from .voice_generator import SegmentTiming, VoiceBundle
 
 # Category color themes: (bg_top, bg_horizon, primary_glow, secondary_glow, road_line)
@@ -668,7 +668,12 @@ def render_reel_video(
     fonts = FontPack()
     base_bg = _make_base_background(width, height, theme)
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-    bg_music, sfx = _pick_background_music(script.category, settings.music_dir, settings.sfx_dir)
+    bg_music, sfx = select_music_track(
+        script.category,
+        settings.music_dir,
+        settings.sfx_dir,
+        preference=settings.music_track,
+    )
 
     cmd = [
         ffmpeg_exe,

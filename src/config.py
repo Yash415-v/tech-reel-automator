@@ -28,10 +28,14 @@ class Settings:
     ollama_model: str = os.getenv("OLLAMA_MODEL", "llama3.1").strip()
 
     # Voice & Branding
-    tts_engine: str = os.getenv("TTS_ENGINE", "auto").strip().lower()  # auto | gemini | edge
+    tts_engine: str = os.getenv("TTS_ENGINE", "auto").strip().lower()  # auto | elevenlabs | gemini | edge
+    elevenlabs_api_key: str = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    elevenlabs_voice_id: str = os.getenv("ELEVENLABS_VOICE_ID", "pNInz6obpgDQGcFmaJgB").strip()
+    elevenlabs_model_id: str = os.getenv("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2").strip()
     gemini_tts_voice: str = os.getenv("GEMINI_TTS_VOICE", "Puck").strip()
     tts_voice: str = os.getenv("TTS_VOICE", "hi-IN-MadhurNeural").strip()
     tts_rate: str = os.getenv("TTS_RATE", "+8%").strip()
+    music_track: str = os.getenv("MUSIC_TRACK", "rotate").strip()  # rotate | auto | 01 | 02 | 03 | 04 | 05
     brand_handle: str = os.getenv("BRAND_HANDLE", "@tech.in.hindi").strip()
 
     # Video canvas & style ("story" = 2D mascot + UI storytelling | "road" = 3D dark road)
