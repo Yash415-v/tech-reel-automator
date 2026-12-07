@@ -10,9 +10,11 @@ from pathlib import Path
 
 from .config import Settings, load_settings
 from .instagram_poster import fetch_media_permalink, publish_reel_to_instagram
-from .script_generator import CATEGORIES, generate_script
+from .quote_renderer import edit_uploaded_clip
+from .script_generator import CATEGORIES, generate_quote_pack, generate_script
 from .story_renderer import render_story_reel_video
 from .telegram_approval import detect_chat_id, send_reel_for_approval, send_text
+from .telegram_editor import run_telegram_quote_editor
 from .video_renderer import render_reel_video
 from .voice_generator import generate_voiceover, list_hindi_voices
 
@@ -135,6 +137,35 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="List available free Hindi voices and exit",
     )
+    parser.add_argument(
+        "--quote-editor",
+        action="store_true",
+        help="Run the 4:30 PM Telegram interactive video quote editor",
+    )
+    parser.add_argument(
+        "--quote-wait-minutes",
+        type=int,
+        default=25,
+        help="Minutes to wait for user video clip on Telegram (default: 25)",
+    )
+    parser.add_argument(
+        "--edit-video",
+        type=str,
+        default="",
+        help="Local raw MP4 path to edit offline with AI quote + letterbox look",
+    )
+    parser.add_argument(
+        "--edit-audio",
+        type=str,
+        default="",
+        help="Optional local audio/MP3 path to mix with --edit-video",
+    )
+    parser.add_argument(
+        "--hint",
+        type=str,
+        default="",
+        help="Optional topic/mood hint for --edit-video quote generation",
+    )
     return parser
 
 
@@ -159,6 +190,37 @@ def main() -> int:
             chat_id,
             "✅ Tech Reel Automator connected! You will receive daily Reel previews here.",
         )
+        return 0
+
+    if args.quote_editor:
+        return run_telegram_quote_editor(
+            settings=settings,
+            wait_minutes=args.quote_wait_minutes,
+        )
+
+    if args.edit_video:
+        raw_path = Path(args.edit_video)
+        if not raw_path.exists():
+            print(f"Input video not found: {raw_path}")
+            return 1
+        audio_path = Path(args.edit_audio) if args.edit_audio else None
+        quote = generate_quote_pack(settings, hint=args.hint)
+        out_dir = settings.output_dir / f"quote_edit_{datetime.now().strftime('%Y-%m-%d_%H%M%S')}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_mp4 = out_dir / "edited_reel.mp4"
+        edit_uploaded_clip(
+            raw_video_path=raw_path,
+            out_mp4=out_mp4,
+            line1_gold=quote.line1_gold,
+            line2_white=quote.line2_white,
+            audio_path=audio_path,
+        )
+        (out_dir / "caption.txt").write_text(
+            f"{quote.line1_gold}\n{quote.line2_white}\n\n{quote.full_instagram_caption()}",
+            encoding="utf-8",
+        )
+        print(f"Edited Reel saved: {out_mp4}")
+        print(f"Quote: {quote.line1_gold} / {quote.line2_white}")
         return 0
 
     chosen_category = (

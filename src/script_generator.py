@@ -634,3 +634,120 @@ def generate_script(
     bank = _fallback_scripts()
     choice = random.choice(bank.get(cat, bank["ai"]))
     return _parse_script(choice, cat)
+
+
+@dataclass
+class QuotePack:
+    """2-line moody Hinglish motivational quote + Instagram caption for letterboxed Reels."""
+
+    line1_gold: str
+    line2_white: str
+    ig_caption: str
+    hashtags: list[str] = field(default_factory=list)
+
+    def full_instagram_caption(self) -> str:
+        tags = " ".join(
+            h if h.startswith("#") else f"#{h}"
+            for h in self.hashtags
+            if h.strip()
+        )
+        return f"{self.ig_caption.strip()}\n\n{tags}".strip()
+
+
+_FALLBACK_QUOTES: list[dict[str, Any]] = [
+    {
+        "line1_gold": "Raat bhar jagna shauk nahi hai,",
+        "line2_white": "bas apne sapno ka hisaab barabar karna hai.",
+        "ig_caption": "Late nights, quiet focus, zero shortcuts.",
+        "hashtags": [
+            "#codinglife", "#hustlemindset", "#hindiquotes", "#latenightgrind",
+            "#developerlife", "#consistency", "#growthmindset", "#reelsindia",
+        ],
+    },
+    {
+        "line1_gold": "Kuch log milenge zindagi mein,",
+        "line2_white": "jo sirf waqt aur hustle ki keemat sikhate hain.",
+        "ig_caption": "Har phase kuch na kuch sikha ke jaata hai.",
+        "hashtags": [
+            "#mindset", "#hindimotivation", "#selfgrowth", "#focus",
+            "#dailyhustle", "#builder", "#consistencyiskey", "#reelsindia",
+        ],
+    },
+    {
+        "line1_gold": "Bheed se alag chalne mein darr lagta hai,",
+        "line2_white": "par wahi rasta tumhe tumse milwata hai.",
+        "ig_caption": "Silent work hits different when results speak.",
+        "hashtags": [
+            "#discipline", "#hustle", "#hinglishquotes", "#techlife",
+            "#keepbuilding", "#mindsetmatters", "#dailygrind", "#reelsindia",
+        ],
+    },
+    {
+        "line1_gold": "Kal kisne dekha hai dost,",
+        "line2_white": "par aaj ki mehnat kal ki kahani likhti hai.",
+        "ig_caption": "One focused hour today beats ten excuses tomorrow.",
+        "hashtags": [
+            "#buildinpublic", "#coding", "#motivationhindi", "#focusmode",
+            "#nevergiveup", "#hardwork", "#growth", "#reelsindia",
+        ],
+    },
+    {
+        "line1_gold": "Shanti se apna kaam karte raho,",
+        "line2_white": "ek din waqt khud tumhara naam lega.",
+        "ig_caption": "Move in silence, let the shipping do the noise.",
+        "hashtags": [
+            "#silentgrind", "#developer", "#hindiquotes", "#focus",
+            "#selfimprovement", "#discipline", "#techindia", "#reelsindia",
+        ],
+    },
+]
+
+
+def _parse_quote_pack(raw: dict[str, Any]) -> QuotePack:
+    l1 = str(raw.get("line1_gold", "")).strip()[:65]
+    l2 = str(raw.get("line2_white", "")).strip()[:70]
+    if not l1 or not l2:
+        raise ValueError("Missing quote lines in LLM response")
+    ig_cap = str(raw.get("ig_caption", "")).strip() or f"{l1} {l2}"
+    raw_tags = raw.get("hashtags") or [
+        "#hindiquotes", "#hustle", "#codinglife", "#discipline",
+        "#mindset", "#consistency", "#growthmindset", "#reelsindia",
+    ]
+    tags = [str(t).strip() for t in raw_tags if str(t).strip()][:12]
+    return QuotePack(line1_gold=l1, line2_white=l2, ig_caption=ig_cap, hashtags=tags)
+
+
+def generate_quote_pack(settings: Settings, hint: str = "") -> QuotePack:
+    """Generate a 2-line moody Hinglish motivational quote + IG caption."""
+    hint_clean = hint.strip()
+    hint_block = (
+        f"\nUser theme/vibe hint: {hint_clean}\n"
+        if hint_clean
+        else "\nTheme: late-night hustle, coding, discipline, self-growth, or silent grind.\n"
+    )
+    prompt = f"""You write viral moody aesthetic Instagram Reel quotes for an Indian tech/hustle creator (@codemarket.daily).
+Reference style: a dark 16:9 clip centered on black background with a 2-line static Hinglish quote below it (Line 1 in warm gold, Line 2 in crisp white).
+{hint_block}
+Rules:
+1. Write NATURAL Roman-script Hinglish (Hindi words written in English letters, NOT Devanagari).
+2. `line1_gold`: 4 to 7 words, max 42 characters, poetic setup ending with comma or pause.
+3. `line2_white`: 5 to 8 words, max 48 characters, emotional punchline.
+4. `ig_caption`: 1 short relatable caption sentence (Hinglish or English, max 120 chars).
+5. `hashtags`: 8 relevant lowercase hashtags starting with #.
+
+Return ONLY valid JSON with keys: line1_gold, line2_white, ig_caption, hashtags.
+"""
+    if settings.gemini_api_key:
+        try:
+            raw = _call_gemini(prompt, settings)
+            return _parse_quote_pack(raw)
+        except Exception as exc:
+            print(f"[script_generator] Quote Gemini failed ({exc}); trying fallback...")
+
+    try:
+        raw = _call_ollama(prompt, settings)
+        return _parse_quote_pack(raw)
+    except Exception:
+        pass
+
+    return _parse_quote_pack(random.choice(_FALLBACK_QUOTES))
