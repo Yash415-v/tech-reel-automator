@@ -1,9 +1,9 @@
-name: Daily Hindi Tech Reel (5:00 PM IST)
+name: Daily Hindi Tech Reel (4:00 PM IST)
 
 on:
   schedule:
-    # 11:18 UTC == 04:48 PM IST (off-peak minute; arrives on Telegram ~4:50-5:00 PM IST)
-    - cron: '18 11 * * *'
+    # 10:18 UTC == 03:48 PM IST (off-peak minute; arrives ~3:50-4:00 PM IST, ends before 4:30 PM Quote Editor)
+    - cron: '18 10 * * *'
   workflow_dispatch:
     inputs:
       category:
