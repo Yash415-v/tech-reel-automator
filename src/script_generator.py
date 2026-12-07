@@ -186,15 +186,14 @@ def _extract_json(raw_text: str) -> dict[str, Any]:
 
 def _call_gemini(prompt: str, settings: Settings) -> dict[str, Any]:
     headers = {"x-goog-api-key": settings.gemini_api_key}
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.7,
-            "responseMimeType": "application/json",
-        },
-    }
     models_to_try = [settings.gemini_model]
-    for fallback_model in ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash-lite"):
+    for fallback_model in (
+        "gemini-3.5-flash-lite",
+        "gemini-flash-latest",
+        "gemini-2.5-flash-lite",
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it",
+    ):
         if fallback_model not in models_to_try:
             models_to_try.append(fallback_model)
 
@@ -204,6 +203,13 @@ def _call_gemini(prompt: str, settings: Settings) -> dict[str, Any]:
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model_name}:generateContent"
         )
+        gen_cfg: dict[str, Any] = {"temperature": 0.7}
+        if not model_name.startswith("gemma"):
+            gen_cfg["responseMimeType"] = "application/json"
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": gen_cfg,
+        }
         for attempt in range(2):
             try:
                 resp = requests.post(url, headers=headers, json=payload, timeout=60)

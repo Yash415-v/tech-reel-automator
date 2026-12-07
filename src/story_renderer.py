@@ -163,8 +163,8 @@ def _draw_progressive_captions(
     active_idx = int(progress * len(words))
 
     x_start = 68
-    y = 148
-    line_h = 56
+    y = 206
+    line_h = 54
     cx = x_start
     lines_drawn = 1
 
@@ -202,7 +202,7 @@ def _draw_two_tone_headline(
     """Render giant white + yellow condensed-style uppercase headline; returns bottom Y."""
     anim = _ease_out_cubic(local_t / 0.28)
     y_shift = int((1.0 - anim) * 32)
-    y_cur = 342 + y_shift
+    y_cur = 390 + y_shift
 
     for line in _wrap_text(draw, white_line.upper(), fonts.headline, width - 136)[:2]:
         draw.text((68, y_cur), line, font=fonts.headline, fill=(255, 255, 255))
@@ -337,7 +337,7 @@ def _draw_story_card(
     """Draw animated vector UI mockups or visual storytelling cards."""
     anim = _ease_out_cubic(local_t / 0.30)
     y_off = int((1.0 - anim) * 45)
-    card_y = max(560, top_y + 16) + y_off
+    card_y = max(600, top_y + 14) + y_off
     x0, x1 = 68, width - 68
 
     if scene.card_type == "prompt_demo":
@@ -643,10 +643,10 @@ def render_story_reel_video(
                     dy = int(120 + (di * 163 - t * 18) % (height - 260))
                     draw.ellipse([(dx, dy), (dx + 4, dy + 4)], fill=(147, 197, 253))
 
-                # Top progress bar
-                draw.rounded_rectangle([(68, 62), (width - 68, 70)], radius=4, fill=(30, 58, 138))
+                # Top progress bar (safely below IG 1:1.55 grid top crop at y=123)
+                draw.rounded_rectangle([(68, 134), (width - 68, 142)], radius=4, fill=(30, 58, 138))
                 fill_x = int(68 + (width - 136) * max(0.02, min(1.0, t / total_dur)))
-                draw.rounded_rectangle([(68, 62), (fill_x, 70)], radius=4, fill=theme["yellow"])
+                draw.rounded_rectangle([(68, 134), (fill_x, 142)], radius=4, fill=theme["yellow"])
 
                 seg = _find_active_segment(voice_bundle.segments, t)
                 local_t = max(0.0, t - seg.start_sec)
@@ -667,10 +667,10 @@ def render_story_reel_video(
                     spoken_h = script.cta_hinglish or script.cta_text
                     hw, hy = "COMMENT NOW", script.cta_text
 
-                draw.text((68, 92), tag, font=fonts.tag, fill=theme["tag"])
+                draw.text((68, 158), tag, font=fonts.tag, fill=theme["tag"])
                 if settings.brand_handle:
                     hb = draw.textbbox((0, 0), settings.brand_handle, font=fonts.watermark)
-                    draw.text((width - 68 - (hb[2] - hb[0]), 94), settings.brand_handle, font=fonts.watermark, fill=(191, 219, 254))
+                    draw.text((width - 68 - (hb[2] - hb[0]), 160), settings.brand_handle, font=fonts.watermark, fill=(191, 219, 254))
 
                 _draw_progressive_captions(draw, spoken_h, local_t, seg_dur, fonts, width - 136)
                 head_bottom = _draw_two_tone_headline(draw, hw, hy, local_t, fonts, theme, width)
