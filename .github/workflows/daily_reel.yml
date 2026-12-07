@@ -1,9 +1,9 @@
-name: Daily Hindi Tech Reel (8:00 AM IST)
+name: Daily Hindi Tech Reel (5:00 PM IST)
 
 on:
   schedule:
-    # 02:23 UTC == 07:53 AM IST (off-peak minute avoids GitHub dropping :00/:30 cron jobs)
-    - cron: '23 2 * * *'
+    # 11:18 UTC == 04:48 PM IST (off-peak minute; arrives on Telegram ~4:50-5:00 PM IST)
+    - cron: '18 11 * * *'
   workflow_dispatch:
     inputs:
       category:
