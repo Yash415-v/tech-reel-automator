@@ -194,7 +194,7 @@ def _call_gemini(prompt: str, settings: Settings) -> dict[str, Any]:
         },
     }
     models_to_try = [settings.gemini_model]
-    for fallback_model in ("gemini-3.5-flash-lite", "gemini-flash-latest"):
+    for fallback_model in ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash-lite"):
         if fallback_model not in models_to_try:
             models_to_try.append(fallback_model)
 
@@ -204,16 +204,21 @@ def _call_gemini(prompt: str, settings: Settings) -> dict[str, Any]:
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model_name}:generateContent"
         )
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=60)
-            if resp.status_code == 404:
-                continue
-            resp.raise_for_status()
-            data = resp.json()
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-            return _extract_json(text)
-        except Exception as exc:
-            last_err = exc
+        for attempt in range(2):
+            try:
+                resp = requests.post(url, headers=headers, json=payload, timeout=60)
+                if resp.status_code == 404:
+                    break
+                if resp.status_code in (429, 503) and attempt == 0:
+                    import time as _t
+                    _t.sleep(2.0)
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                return _extract_json(text)
+            except Exception as exc:
+                last_err = exc
     raise RuntimeError(f"All Gemini models failed: {last_err}")
 
 
